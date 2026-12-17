@@ -1092,10 +1092,6 @@ document.addEventListener("click",function(e){
   const ooGo=t.closest?t.closest("[data-oogo]"):null;
   if(ooGo){commitOther(ooGo.getAttribute("data-oodate"),ooGo.getAttribute("data-ooslot"));return;}
 
-  /* A click inside an open picker — on its padding, or on the text box — must
-     never reach the slot toggles below, which would shut the picker mid-type. */
-  if(t.closest&&t.closest(".picker"))return;
-
   /* The 14-day grid is checked first: its picks carry their own date, so they
      must not fall through to the single-day handlers, which assume `view`. */
   const mpPick=t.closest?t.closest("[data-mppick]"):null;
@@ -1111,6 +1107,18 @@ document.addEventListener("click",function(e){
     clearMeal(mpClr.getAttribute("data-mpclear"),mpClr.getAttribute("data-mpcslot"));
     return;
   }
+  const pick=t.closest?t.closest("[data-pick]"):null;
+  if(pick){pickMeal(view,openSlot,pick.getAttribute("data-pick"),pick.getAttribute("data-rid")||null);return;}
+
+  const clr=t.closest?t.closest("[data-clear]"):null;
+  if(clr){clearMeal(view,clr.getAttribute("data-clear"));return;}
+
+  /* A click inside an open picker — on its padding, or on the text box — must
+     never reach the slot toggles below, which would shut the picker mid-type.
+     This has to stay BELOW the pick and clear handlers above, or it swallows
+     those clicks too. */
+  if(t.closest&&t.closest(".picker"))return;
+
   const mpSlot=t.closest?t.closest("[data-mpslot]"):null;
   if(mpSlot){
     const d=mpSlot.getAttribute("data-mpslot"),s=mpSlot.getAttribute("data-mpsname");
@@ -1118,12 +1126,6 @@ document.addEventListener("click",function(e){
     renderMP();return;
   }
   if(mpOpen&&!document.getElementById("mpOvl").hidden){mpOpen=null;renderMP();}
-
-  const pick=t.closest?t.closest("[data-pick]"):null;
-  if(pick){pickMeal(view,openSlot,pick.getAttribute("data-pick"),pick.getAttribute("data-rid")||null);return;}
-
-  const clr=t.closest?t.closest("[data-clear]"):null;
-  if(clr){clearMeal(view,clr.getAttribute("data-clear"));return;}
 
   const slot=t.closest?t.closest(".slot"):null;
   if(slot){const s=slot.getAttribute("data-slot");openSlot=(openSlot===s)?null:s;render();return;}
