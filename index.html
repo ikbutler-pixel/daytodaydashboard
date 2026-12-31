@@ -188,7 +188,49 @@ input[type=text]:focus,input[type=date]:focus,select:focus{outline:none;border-c
   .mpgrid{grid-template-columns:minmax(0,1fr);}
 }
 
+/* ---- schedule view ---- */
+.ev.perm,.wev.perm{border:2px solid #e3b008;background:#fffbea;}
+.wkwide{max-width:1240px;}
+.wkscroll{overflow-x:auto;}
+.wkgrid{display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr));min-width:760px;}
+.wkh{font-size:12px;color:var(--text-3);text-align:center;padding:4px 2px 6px;border-bottom:1px solid var(--line-2);}
+.wkh b{display:block;font-size:16px;font-weight:600;color:var(--text);line-height:1.3;}
+.wkh.today{background:var(--panel);border-radius:var(--radius) var(--radius) 0 0;}
+.wkad{padding:3px 2px;min-height:6px;border-left:1px solid var(--line);}
+.wkad .allday{margin:0 0 2px;padding:2px 5px;font-size:11px;}
+.wktimes{position:relative;}
+.wktimes div{position:absolute;right:7px;font-size:11px;color:var(--text-3);transform:translateY(-8px);white-space:nowrap;}
+.wkcol{position:relative;border-left:1px solid var(--line);cursor:pointer;
+  background-image:linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:100% 42px;}
+.wkcol.today{background-color:var(--panel);}
+.wev{position:absolute;overflow:hidden;background:var(--bg);border:1px solid var(--line-2);border-radius:var(--radius);
+  padding:2px 5px;font-size:12px;line-height:1.25;cursor:pointer;text-align:left;}
+.wev:hover{box-shadow:0 1px 5px rgba(15,15,15,0.16);}
+.wev-h{display:block;font-size:10.5px;color:var(--text-2);}
+.wkkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--text-2);margin-top:12px;align-items:center;}
+.wkkey i{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line-2);vertical-align:-3px;margin-right:6px;}
+.wkkey i.y{border:2px solid #e3b008;background:#fffbea;}
+.wkwarn{font-size:12px;background:#fffbea;border-radius:var(--radius);padding:7px 10px;margin-bottom:10px;}
+#sfOvl{z-index:120;}
+.sform{max-width:430px;}
+.sf{display:grid;grid-template-columns:84px minmax(0,1fr);gap:9px 10px;align-items:center;margin-top:12px;font-size:13px;}
+.sf label{color:var(--text-2);}
+.sf input[type=text],.sf select,.sf input[type=date]{width:100%;}
+.sf input[type=time],.pwf input{font-family:inherit;font-size:13px;color:var(--text);background:var(--bg);
+  border:1px solid var(--line-2);border-radius:var(--radius);padding:4px 7px;}
+.sf2{display:flex;gap:6px;align-items:center;}
+.seg{display:flex;flex-wrap:wrap;gap:5px;}
+.seg button.on{background:#37352f;color:#fff;border-color:#37352f;}
+.sdays button{padding:3px 7px;font-size:12px;}
+.sfnote{font-size:12px;color:var(--text-2);margin-top:10px;line-height:1.45;}
+.sfbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;}
+.sfbtns .go{background:#37352f;color:#fff;}
+.sferr{color:#b3261e;font-size:12px;margin-top:10px;}
+.pwf{display:flex;gap:6px;}
+
 @media(max-width:900px){
+  .hdr{flex-wrap:wrap;}
+  #busy{position:fixed;top:3px;right:14px;}
   .wrap{padding:14px 14px 40px;}
   .cols{grid-template-columns:minmax(0,1fr);gap:26px;}
   .meals{flex-wrap:wrap;}
@@ -216,6 +258,7 @@ input[type=text]:focus,input[type=date]:focus,select:focus{outline:none;border-c
     </div>
     <div class="navrow">
       <span id="busy">saving…</span>
+      <button id="openWK">Schedule View</button>
       <button id="openMP">Meal plan</button>
       <button class="btn-icon" id="prevDay" aria-label="Previous day">‹</button>
       <button id="todayBtn">Today</button>
@@ -273,6 +316,30 @@ input[type=text]:focus,input[type=date]:focus,select:focus{outline:none;border-c
     <div class="rule"></div>
     <div id="mpBody"></div>
   </div>
+</div>
+
+<div class="ovl" id="wkOvl" hidden>
+  <div class="modal wkwide" role="dialog" aria-label="Schedule View">
+    <div class="modal-h">
+      <div>
+        <div class="modal-t">Schedule View</div>
+        <div class="hdr-sub" id="wkSub"></div>
+      </div>
+      <div class="navrow">
+        <button class="btn-sm" id="wkAdd">+ Add</button>
+        <button class="btn-icon" id="wkPrev" aria-label="Previous week">‹</button>
+        <button class="btn-sm" id="wkNow">This week</button>
+        <button class="btn-icon" id="wkNext" aria-label="Next week">›</button>
+        <button class="btn-icon" id="closeWK" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <div id="wkBody"></div>
+  </div>
+</div>
+
+<div class="ovl" id="sfOvl" hidden>
+  <div class="modal sform" role="dialog" aria-label="Schedule item" id="sfBox"></div>
 </div>
 
 <div class="ovl" id="tmOvl" hidden>
@@ -369,7 +436,8 @@ function otherRow(date,slot){
 }
 
 /* ---------- state ---------- */
-let CAL=[],TASKS=[],MEALS=[],RECIPES=[];
+let CAL=[],TASKS=[],MEALS=[],RECIPES=[],PERM=[];
+let permEnabled=false,permError=null;
 let mealsEnabled=true;
 let TODAY=isoOf(new Date());
 let view=TODAY;
@@ -396,9 +464,26 @@ let _tmp=0;
 const UNFINISHED_WINDOW=7;
 
 /* ---------- talking to the server ---------- */
+/* The password, if one is set in Vercel. Remembered on this device only. */
+const PW_KEY="dash.pw";
+let pw="",needPw=false;
+try{pw=localStorage.getItem(PW_KEY)||"";}catch(e){}
+function authHeaders(h){if(pw)h["X-Dashboard-Password"]=encodeURIComponent(pw);return h;}
+
+/* The stretch of Calendar that's loaded. Paging to a week outside it widens
+   the stretch and asks Notion again. */
+let winFrom=addDays(TODAY,-30),winTo=addDays(TODAY,120);
+function ensureRange(a,b){
+  let grew=false;
+  if(addDays(a,-1)<winFrom){winFrom=addDays(a,-60);grew=true;}
+  if(addDays(b,1)>winTo){winTo=addDays(b,90);grew=true;}
+  if(grew)load();
+}
+
 async function pull(){
-  const r=await fetch("/api/notion",{headers:{Accept:"application/json"}});
+  const r=await fetch("/api/notion?from="+winFrom+"&to="+winTo,{headers:authHeaders({Accept:"application/json"})});
   const j=await r.json().catch(()=>({message:"The server sent something unreadable."}));
+  if(r.status===401&&j.error==="password"){const e=new Error("password");e.password=true;throw e;}
   if(!r.ok)throw new Error(j.message||("Request failed ("+r.status+")"));
   return j;
 }
@@ -407,7 +492,7 @@ async function push(payload){
   try{
     const r=await fetch("/api/notion",{
       method:"POST",
-      headers:{"Content-Type":"application/json"},
+      headers:authHeaders({"Content-Type":"application/json"}),
       body:JSON.stringify(payload)
     });
     const j=await r.json().catch(()=>({message:"The server sent something unreadable."}));
@@ -416,17 +501,20 @@ async function push(payload){
   }finally{busy--;renderBusy();}
 }
 
+function toCal(e){
+  const date=localDate(e.start),start=localTime(e.start),endDate=localDate(e.end);
+  let end=localTime(e.end);
+  const endReal=end;
+  /* an event running past midnight is clamped so it doesn't overflow the rail */
+  if(end&&e.end&&endDate!==date)end="23:59";
+  return {id:e.id,name:e.name,type:e.type,routine:!!e.routine,location:e.location||"",
+          date,start,end,endReal,long:!!(endDate&&date&&diffDays(endDate,date)>1),allDay:!start};
+}
 function absorb(data){
   mealsEnabled=data.mealsEnabled!==false;
-  CAL=(data.events||[]).map(e=>{
-    const date=localDate(e.start);
-    const start=localTime(e.start);
-    let end=localTime(e.end);
-    /* an event running past midnight is clamped so it doesn't overflow the rail */
-    if(end&&e.end&&localDate(e.end)!==date)end="23:59";
-    return {id:e.id,name:e.name,type:e.type,routine:!!e.routine,
-            date,start,end,allDay:!start};
-  }).filter(e=>e.date);
+  CAL=(data.events||[]).map(toCal).filter(e=>e.date);
+  PERM=data.permanent||[];
+  permEnabled=!!data.permanentEnabled;permError=data.permanentError||null;
   TASKS=(data.tasks||[]).map(t=>({
     id:t.id,name:t.name,date:t.date?t.date.slice(0,10):null,
     kind:t.kind==="Errand"?"Errand":"Task",done:!!t.done,
@@ -444,17 +532,31 @@ function absorb(data){
 async function load(){
   try{
     absorb(await pull());
-    loaded=true;loadError=null;
+    loaded=true;loadError=null;needPw=false;
     if(view===null)view=TODAY;
   }catch(e){
-    loadError=e.message||"Couldn't reach Notion.";
+    if(e.password){
+      needPw=true;loaded=false;loadError=null;
+      ["wkOvl","sfOvl","mpOvl","tmOvl"].forEach(i=>{document.getElementById(i).hidden=true;});
+    }else loadError=e.message||"Couldn't reach Notion.";
   }
   render();
 }
 
 /* ---------- derived ---------- */
+/* Permanent Schedule has one row per repeating thing; this works out which of
+   them land on a given day. Routines repeat too, but only classes, work and the
+   like get the yellow outline. */
+function permOn(d){
+  const dow=DOW[parse(d).getDay()];
+  return PERM.filter(p=>p.start&&p.days.indexOf(dow)>=0&&(!p.from||d>=p.from)&&(!p.until||d<=p.until)&&
+      p.skips.indexOf(d)<0&&p.skips.indexOf(d.slice(5))<0)
+    .map(p=>({id:p.id,name:p.name,type:p.type,routine:p.type==="Routine",location:p.location,
+      date:d,start:p.start,end:p.end&&p.end<=p.start?"23:59":p.end,allDay:false,
+      perm:true,yellow:p.type!=="Routine"}));
+}
 function eventsOn(d){
-  return CAL.filter(e=>e.date===d&&!e.allDay).sort((a,b)=>mins(a.start)-mins(b.start));
+  return CAL.filter(e=>e.date===d&&!e.allDay).concat(permOn(d)).sort((a,b)=>mins(a.start)-mins(b.start));
 }
 function allDayOn(d){return CAL.filter(e=>e.date===d&&e.allDay);}
 function endOf(e){return e.end?Math.max(mins(e.end),mins(e.start)+15):mins(e.start)+60;}
@@ -635,7 +737,7 @@ function renderSchedule(){
     const n=colEnd.length;
     cl.items.forEach(function(e){
       const s=mins(e.start),en=endOf(e),w=100/n;
-      h+='<div class="ev" style="top:'+top(s)+'px;left:'+(e._col*w)+'%;width:calc('+w+'% - 4px);height:'+
+      h+='<div class="ev'+(e.yellow?" perm":"")+'" style="top:'+top(s)+'px;left:'+(e._col*w)+'%;width:calc('+w+'% - 4px);height:'+
          Math.max(30,(en-s)/60*PX)+'px">'+
          '<span class="ev-t">'+esc(e.name)+'</span><span class="ev-h">'+fmtShort(e.start)+'</span></div>';
     });
@@ -897,6 +999,15 @@ function render(){
   const splash=document.getElementById("splash");
   if(!loaded){
     stage.hidden=true;splash.hidden=false;
+    if(needPw){
+      if(!document.getElementById("pwInput")){
+        splash.innerHTML='<div class="err"><div class="err-h">Password</div>'+
+          '<div class="err-b">'+(pw?"That password didn\'t work. Try again.":"Type your dashboard password. This device will remember it.")+'</div>'+
+          '<div class="pwf"><input type="password" id="pwInput" aria-label="Password" /><button class="btn-sm" id="pwGo">Open</button></div></div>';
+        document.getElementById("pwInput").focus();
+      }
+      return;
+    }
     splash.innerHTML=loadError
       ? '<div class="err"><div class="err-h">Couldn\'t load your Notion data</div>'+
         '<div class="err-b">'+esc(loadError)+'</div>'+
@@ -909,6 +1020,7 @@ function render(){
   renderBusy();
   if(!document.getElementById("tmOvl").hidden)renderTM();
   if(!document.getElementById("mpOvl").hidden)renderMP();
+  if(!document.getElementById("wkOvl").hidden)renderWK();
 }
 
 /* ---------- actions (optimistic, reverted if the save fails) ---------- */
@@ -1171,8 +1283,8 @@ document.addEventListener("click",function(e){
     return;
   }
 
-  if(t.id==="prevDay"){view=addDays(view,-1);openSlot=null;addOpen.day=false;render();return;}
-  if(t.id==="nextDay"){view=addDays(view,1);openSlot=null;addOpen.day=false;render();return;}
+  if(t.id==="prevDay"){view=addDays(view,-1);openSlot=null;addOpen.day=false;render();ensureRange(view,view);return;}
+  if(t.id==="nextDay"){view=addDays(view,1);openSlot=null;addOpen.day=false;render();ensureRange(view,view);return;}
   if(t.id==="todayBtn"){TODAY=isoOf(new Date());view=TODAY;openSlot=null;render();load();return;}
 
   if(t.id==="openMP"){mpStart=view;mpOpen=null;document.getElementById("mpOvl").hidden=false;renderMP();return;}
@@ -1198,6 +1310,8 @@ document.addEventListener("change",function(e){
 
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"){
+    if(!document.getElementById("sfOvl").hidden){closeForm();return;}
+    if(!document.getElementById("wkOvl").hidden){document.getElementById("wkOvl").hidden=true;return;}
     if(editing){cancelEdit();return;}
     if(otherOpen){otherOpen=null;render();return;}
     if(!document.getElementById("mpOvl").hidden){
@@ -1210,6 +1324,8 @@ document.addEventListener("keydown",function(e){
   if(e.key==="Enter"){
     const id=e.target.id||"";
     if(id==="editInput"){commitEdit();return;}
+    if(id==="pwInput"){document.getElementById("pwGo").click();return;}
+    if(id==="sfName"){e.preventDefault();saveForm();return;}
     if(id==="otherInput"&&otherOpen){commitOther(otherOpen.date,otherOpen.slot);return;}
     if(id==="addName"){document.getElementById("addGo").click();return;}
     if(id==="ndName"){document.getElementById("ndGo").click();return;}
@@ -1220,6 +1336,214 @@ document.addEventListener("keydown",function(e){
   if((e.key===" "||e.key==="Enter")&&e.target.getAttribute&&e.target.getAttribute("data-toggle")){
     e.preventDefault();toggle(e.target.getAttribute("data-toggle"));
   }
+});
+
+/* ---------- schedule view ---------- */
+const WK_PX=42;
+let wkSun=TODAY;
+let wkFirst=8;
+function sundayOf(s){return addDays(s,-parse(s).getDay());}
+function fmt12(t){return fmtShort(t)+(mins(t)>=720?" pm":" am");}
+
+/* Overlapping blocks sit side by side: each gets a column, and everything in a
+   clump of overlaps shares the same column count. */
+function placeCols(evs){
+  let group=[],ends=[],until=-1;
+  const close=()=>{group.forEach(e=>{e._n=ends.length;});group=[];ends=[];until=-1;};
+  evs.forEach(e=>{
+    const s=mins(e.start),en=endOf(e);
+    if(group.length&&s>=until)close();
+    let c=0;while(c<ends.length&&ends[c]>s)c++;
+    ends[c]=en;e._col=c;group.push(e);until=Math.max(until,en);
+  });
+  close();
+}
+
+function renderWK(){
+  const last=addDays(wkSun,6),a=parse(wkSun),b=parse(last);
+  document.getElementById("wkSub").textContent=MONS[a.getMonth()]+" "+a.getDate()+" – "+
+    MONS[b.getMonth()]+" "+b.getDate()+", "+b.getFullYear();
+  const days=[];let lo=8,hi=22;
+  for(let i=0;i<7;i++){
+    const d=addDays(wkSun,i),evs=eventsOn(d);
+    placeCols(evs);
+    evs.forEach(e=>{lo=Math.min(lo,Math.floor(mins(e.start)/60));hi=Math.max(hi,Math.min(24,Math.ceil(endOf(e)/60)));});
+    days.push({d,evs,ad:allDayOn(d)});
+  }
+  wkFirst=lo;
+  const H=(hi-lo)*WK_PX;
+  let h="";
+  if(permError)h+='<div class="wkwarn">Couldn\'t load Permanent Schedule: '+esc(permError)+'</div>';
+  else if(!permEnabled)h+='<div class="wkwarn">Permanent Schedule isn\'t connected yet. Add NOTION_PERMANENT_DB in Vercel and redeploy.</div>';
+  const bad=PERM.filter(p=>!p.start||!p.days.length);
+  if(bad.length)h+='<div class="wkwarn">Not showing: '+bad.map(p=>esc(p.name)).join(", ")+
+    '. Check the Days and Start Time in Notion. Write times like 9:30 am.</div>';
+  h+='<div class="wkscroll"><div class="wkgrid"><div class="wkh"></div>';
+  days.forEach(x=>{const p=parse(x.d);h+='<div class="wkh'+(x.d===TODAY?" today":"")+'">'+DOW[p.getDay()]+'<b>'+p.getDate()+'</b></div>';});
+  if(days.some(x=>x.ad.length)){
+    h+='<div></div>';
+    days.forEach(x=>{h+='<div class="wkad">'+x.ad.map(e=>'<div class="allday">'+esc(e.name)+'</div>').join("")+'</div>';});
+  }
+  h+='<div class="wktimes" style="height:'+H+'px">';
+  for(let t=lo+1;t<hi;t++)h+='<div style="top:'+(t-lo)*WK_PX+'px">'+fmtHour(t)+'</div>';
+  h+='</div>';
+  days.forEach(x=>{
+    h+='<div class="wkcol'+(x.d===TODAY?" today":"")+'" data-wcol="'+x.d+'" style="height:'+H+'px">';
+    x.evs.forEach(e=>{
+      const s=mins(e.start),en=Math.min(1440,endOf(e)),w=100/e._n;
+      const when=fmt12(e.start)+(e.end?" – "+(e.end==="23:59"?"late":fmt12(e.end)):"");
+      h+='<div class="wev'+(e.yellow?" perm":"")+'" role="button" tabindex="0" data-wev="'+e.id+'" data-wdate="'+x.d+
+        '" data-wperm="'+(e.perm?1:"")+'" title="'+esc(e.name+" · "+when+(e.location?" · "+e.location:""))+'" style="top:'+
+        (s/60-lo)*WK_PX+'px;height:'+Math.max(20,(en-s)/60*WK_PX-2)+'px;left:calc('+e._col*w+'% + 1px);width:calc('+w+'% - 3px)">'+
+        esc(e.name)+'<span class="wev-h">'+when+'</span></div>';
+    });
+    h+='</div>';
+  });
+  h+='</div></div><div class="wkkey"><span><i class="y"></i>Permanent</span><span><i></i>One time or routine</span>'+
+     '<span>Click an empty spot to add something, or a block to change it.</span></div>';
+  const box=document.getElementById("wkBody"),old=box.querySelector(".wkscroll"),x=old?old.scrollLeft:0;
+  box.innerHTML=h;
+  box.querySelector(".wkscroll").scrollLeft=x;
+}
+function goWeek(sun){wkSun=sun;renderWK();ensureRange(sun,addDays(sun,6));}
+
+/* ---------- the add / change form ----------
+   Kept out of render() on purpose: a refresh from Notion while you're typing
+   would wipe whatever was in the boxes. */
+let F=null;
+const TYPES=["Class","Work","Event","Routine","Productivity"];
+function openAdd(date,start){
+  const m=Math.min(mins(start)+60,1439);
+  F={id:null,weekly:false,date:date,name:"",type:"Event",start:start,end:pad(Math.floor(m/60))+":"+pad(m%60),
+     days:[DOW[parse(date).getDay()]],from:sundayOf(date),until:"",location:"",err:"",sure:false,saving:false};
+  drawForm();
+}
+function openEdit(id,date,perm){
+  if(perm){
+    const p=PERM.filter(x=>x.id===id)[0];if(!p)return;
+    F={id:id,weekly:true,date:date,name:p.name,type:p.type||"",start:p.start||"",end:p.end||"",days:p.days.slice(),
+       from:p.from||"",until:p.until||"",location:p.location||"",err:"",sure:false,saving:false};
+  }else{
+    const e=CAL.filter(x=>x.id===id)[0];if(!e)return;
+    if(e.long){toast("That one runs over several days, so change it in Notion.");return;}
+    F={id:id,weekly:false,date:e.date,name:e.name,type:e.type||"",start:e.start,end:e.endReal||"",days:[],
+       from:"",until:"",location:e.location,err:"",sure:false,saving:false};
+  }
+  drawForm();
+}
+function closeForm(){F=null;document.getElementById("sfOvl").hidden=true;}
+function readForm(){
+  const g=i=>{const el=document.getElementById(i);return el?el.value:null;};
+  const map={name:"sfName",type:"sfType",start:"sfStart",end:"sfEnd",location:"sfLoc",date:"sfDate",from:"sfFrom",until:"sfUntil"};
+  Object.keys(map).forEach(k=>{const v=g(map[k]);if(v!==null)F[k]=v;});
+}
+function drawForm(){
+  const types=TYPES.indexOf(F.type)<0&&F.type?TYPES.concat(F.type):TYPES;
+  let h='<div class="modal-t">'+(F.id?"Change this":"Add to schedule")+'</div><div class="sf">';
+  if(!F.id)h+='<label>Repeats</label><div class="seg"><button data-srep="0" class="btn-sm'+(F.weekly?"":" on")+'">Just once</button>'+
+    '<button data-srep="1" class="btn-sm'+(F.weekly?" on":"")+'">Every week</button></div>';
+  h+='<label for="sfName">Name</label><input type="text" id="sfName" maxlength="200" value="'+esc(F.name)+'" />';
+  h+='<label for="sfType">Type</label><select id="sfType"><option value="">None</option>'+
+    types.map(t=>'<option'+(t===F.type?" selected":"")+'>'+esc(t)+'</option>').join("")+'</select>';
+  if(F.weekly)h+='<label>Days</label><div class="seg sdays">'+DOW.map(d=>'<button data-sday="'+d+'" aria-pressed="'+(F.days.indexOf(d)>=0)+'" class="'+
+    (F.days.indexOf(d)>=0?"on":"")+'">'+d+'</button>').join("")+'</div>';
+  else h+='<label for="sfDate">Date</label><input type="date" id="sfDate" value="'+F.date+'" />';
+  h+='<label for="sfStart">Time</label><div class="sf2"><input type="time" id="sfStart" value="'+F.start+'" />to'+
+    '<input type="time" id="sfEnd" aria-label="End time" value="'+F.end+'" /></div>';
+  if(F.weekly)h+='<label for="sfFrom">First day</label><input type="date" id="sfFrom" value="'+F.from+'" />'+
+    '<label for="sfUntil">Last day</label><input type="date" id="sfUntil" value="'+F.until+'" />';
+  h+='<label for="sfLoc">Location</label><input type="text" id="sfLoc" maxlength="200" value="'+esc(F.location)+'" /></div>';
+  if(F.weekly)h+='<div class="sfnote">'+(F.id?"Changes here apply to every week.":"Leave Last day empty if it never ends.")+'</div>';
+  if(F.err)h+='<div class="sferr" role="alert">'+esc(F.err)+'</div>';
+  const dis=F.saving?" disabled":"";
+  h+='<div class="sfbtns"><button class="go" id="sfSave"'+dis+'>'+(F.saving?"Saving…":"Save")+'</button><button id="sfCancel"'+dis+'>Cancel</button>';
+  if(F.id&&F.weekly)h+='<button id="sfSkip"'+dis+'>Skip just '+shortDate(F.date)+'</button>';
+  if(F.id)h+='<button id="sfDel"'+dis+'>'+(F.sure?(F.weekly?"Really delete from every week?":"Really delete?"):"Delete")+'</button>';
+  h+='</div>';
+  document.getElementById("sfBox").innerHTML=h;
+  document.getElementById("sfOvl").hidden=false;
+}
+function formError(m){F.err=m;F.saving=false;drawForm();}
+function stamp(date,t){const d=parse(date),p=t.split(":");d.setHours(+p[0],+p[1],0,0);return d.toISOString();}
+function putIn(list,row){const i=list.findIndex(x=>x.id===row.id);if(i<0)list.push(row);else list[i]=row;}
+
+async function sendForm(payload,done){
+  const mine=F;
+  F.saving=true;F.err="";drawForm();
+  try{
+    const r=await push(payload);
+    done(r);
+    if(F===mine)closeForm();
+    render();
+  }catch(e){
+    const m=/unknown action/i.test(e.message)?"Your api/notion.js is the old one. Upload the new one to GitHub.":e.message;
+    if(F===mine)formError("Didn't save: "+m);else toast("Didn't save: "+m);
+  }
+}
+function saveForm(){
+  if(!F||F.saving)return;
+  readForm();
+  if(!F.name.trim())return formError("Give it a name.");
+  if(!F.start)return formError("Pick a start time.");
+  if(F.end&&F.end===F.start)return formError("The start and end time are the same.");
+  if(F.weekly){
+    if(!permEnabled)return formError("Permanent Schedule isn't connected yet, so this can't save.");
+    if(!F.days.length)return formError("Pick at least one day.");
+    if(!F.end)return formError("Pick an end time.");
+    if(F.from&&F.until&&F.until<F.from)return formError("The last day is before the first day.");
+    sendForm({action:"savePermanent",id:F.id,name:F.name,type:F.type,days:DOW.filter(d=>F.days.indexOf(d)>=0),
+      start:F.start,end:F.end,from:F.from||null,until:F.until||null,location:F.location},r=>putIn(PERM,r.permanent));
+  }else{
+    if(!F.date)return formError("Pick a date.");
+    /* an end time earlier than the start means it runs past midnight */
+    const endDay=F.end&&F.end<F.start?addDays(F.date,1):F.date;
+    sendForm({action:"saveEvent",id:F.id,name:F.name,type:F.type,start:stamp(F.date,F.start),
+      end:F.end?stamp(endDay,F.end):null,location:F.location},r=>putIn(CAL,toCal(r.event)));
+  }
+}
+
+document.addEventListener("click",function(e){
+  const t=e.target;if(!t.closest)return;
+  if(t.id==="pwGo"){
+    pw=document.getElementById("pwInput").value;
+    try{localStorage.setItem(PW_KEY,pw);}catch(x){}
+    document.getElementById("splash").innerHTML="";needPw=false;render();load();return;
+  }
+  if(t.id==="openWK"){document.getElementById("wkOvl").hidden=false;goWeek(sundayOf(view));return;}
+  if(t.id==="closeWK"||t.id==="wkOvl"){document.getElementById("wkOvl").hidden=true;return;}
+  if(t.id==="wkPrev"){goWeek(addDays(wkSun,-7));return;}
+  if(t.id==="wkNext"){goWeek(addDays(wkSun,7));return;}
+  if(t.id==="wkNow"){goWeek(sundayOf(TODAY));return;}
+  if(t.id==="wkAdd"){openAdd(TODAY>=wkSun&&TODAY<=addDays(wkSun,6)?TODAY:wkSun,"12:00");return;}
+
+  if(F&&!F.saving){
+    const rep=t.closest("[data-srep]"),day=t.closest("[data-sday]");
+    if(rep){readForm();F.weekly=rep.getAttribute("data-srep")==="1";F.err="";
+      if(F.weekly&&F.type==="Event")F.type="Class";
+      drawForm();return;}
+    if(day){readForm();const d=day.getAttribute("data-sday"),i=F.days.indexOf(d);
+      if(i<0)F.days.push(d);else F.days.splice(i,1);drawForm();return;}
+    if(t.id==="sfCancel"){closeForm();return;}
+    if(t.id==="sfSave"){saveForm();return;}
+    if(t.id==="sfSkip"){sendForm({action:"skipPermanent",id:F.id,date:F.date},r=>putIn(PERM,r.permanent));return;}
+    if(t.id==="sfDel"){
+      if(!F.sure){readForm();F.sure=true;drawForm();return;}
+      const id=F.id;
+      sendForm({action:"deleteBlock",id:id},()=>{PERM=PERM.filter(x=>x.id!==id);CAL=CAL.filter(x=>x.id!==id);});
+      return;
+    }
+  }
+  const ev=t.closest("[data-wev]");
+  if(ev){openEdit(ev.getAttribute("data-wev"),ev.getAttribute("data-wdate"),!!ev.getAttribute("data-wperm"));return;}
+  const col=t.closest("[data-wcol]");
+  if(col){
+    const y=e.clientY-col.getBoundingClientRect().top;
+    const m=Math.max(0,Math.min(1410,wkFirst*60+Math.floor(y/WK_PX*2)*30));
+    openAdd(col.getAttribute("data-wcol"),pad(Math.floor(m/60))+":"+pad(m%60));
+  }
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Enter"&&e.target.getAttribute&&e.target.getAttribute("data-wev"))e.target.click();
 });
 
 /* Pick up edits made in Notion when you come back to the tab, and roll the day
